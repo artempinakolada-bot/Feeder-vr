@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Фидер VR PRO — Тошня, Волхов, Дамба СПб, Нева</title>
+<style>
+  body { margin:0; overflow:hidden; background:#121915; font-family:'Segoe UI',sans-serif; color:#fff; }
+  #overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(14,20,17,.92); text-align:center; padding:24px; }
+  h1 { color:#a4d65e; margin:0 0 12px; font-size:28px; }
+  p { max-width:600px; color:#d0dad4; line-height:1.5; margin-bottom:24px; font-size:15px; }
+  #vr-btn button { padding:16px 36px!important; font-size:20px!important; font-weight:bold!important; background:#689f38!important; color:#fff!important; border:2px solid #a4d65e!important; border-radius:8px!important; position:static!important; width:auto!important; cursor:pointer!important; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com",
+    "three/addons/": "https://unpkg.com"
+  }
+}
+</script>
+</head>
+<body>
+<div id="overlay">
+  <h1>Фидер VR PRO: Реальные водоёмы</h1>
+  <p><b>Правый Trigger:</b> заброс / подсечка / меню | <b>Правый стик (по кругу):</b> фрикцион (1–30) | <b>Нажатие правого стика:</b> клипса | <b>Левый Grip у катушки + крутить рукой:</b> подмотка | <b>Нажатие левого стика:</b> подсачек | <b>Левый Trigger:</b> положить фидер на стойку | <b>Кнопка Y / B:</b> меню оснастки и прикормки</p>
+  <div id="vr-btn"></div>
+</div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
