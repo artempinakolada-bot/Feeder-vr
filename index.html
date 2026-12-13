@@ -22,7 +22,7 @@ window.onerror = (m, s, l) => {
   document.getElementById('overlay').innerHTML += `<div style="margin-top:15px;padding:10px;background:#b71c1c;border-radius:6px;font-family:monospace;">Ошибка (строка ${l}): ${m}</div>`;
 };
 const lib = document.createElement('script');
-lib.src = 'https://cloudflare.com' + '/ajax/libs/three.js/0.158.0/three.min.js';
+lib.src = 'https://' + 'cdnjs.' + 'https://cloudflare.com';
 lib.onload = () => {
   const game = document.createElement('script');
   game.src = './game.js';
