@@ -8,15 +8,21 @@
   #overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(14,20,17,.92); text-align:center; padding:24px; }
   h1 { color:#a4d65e; margin:0 0 12px; font-size:28px; }
   p { max-width:600px; color:#d0dad4; line-height:1.5; margin-bottom:24px; font-size:15px; }
-  #vr-btn button { padding:16px 36px!important; font-size:20px!important; font-weight:bold!important; background:#689f38!important; color:#fff!important; border:2px solid #a4d65e!important; border-radius:8px!important; position:static!important; width:auto!important; cursor:pointer!important; }
+  #vr-btn button { padding:16px 36px; font-size:20px; font-weight:bold; background:#689f38; color:#fff; border:2px solid #a4d65e; border-radius:8px; cursor:pointer; }
 </style>
+<script src="https://cloudflare.com"></script>
 </head>
 <body>
 <div id="overlay">
   <h1>Фидер VR PRO: Реальные водоёмы</h1>
-  <p><b>Правый Trigger:</b> заброс / подсечка / меню | <b>Правый стик:</b> фрикцион (по кругу) и клипса (нажатие) | <b>Левый Grip у катушки:</b> подмотка | <b>Левый стик:</b> подсачек | <b>Кнопка Y/B:</b> меню</p>
+  <p><b>Правый Trigger:</b> заброс / подсечка / меню | <b>Правый стик:</b> фрикцион и клипса | <b>Левый Grip:</b> катушка | <b>Левый стик:</b> подсачек | <b>Y/B:</b> меню</p>
   <div id="vr-btn"></div>
 </div>
-<script type="module" src="./game.js"></script>
+<script>
+window.onerror = (m, s, l) => {
+  document.getElementById('overlay').innerHTML += `<div style="margin-top:15px;padding:10px;background:#b71c1c;border-radius:6px;font-family:monospace;">Ошибка (строка ${l}): ${m}</div>`;
+};
+</script>
+<script src="./game.js"></script>
 </body>
 </html>
