@@ -1,5 +1,3 @@
-import * as THREE from 'https://esm.sh';
-import { VRButton } from 'https://esm.sh';
 
 // 1. РЕНДЕР И ОПТИМИЗАЦИЯ META QUEST 3S (72-90 FPS)
 const scene = new THREE.Scene();
@@ -16,7 +14,21 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
 renderer.xr.setFoveation(1);
 document.body.appendChild(renderer.domElement);
-document.getElementById('vr-btn').appendChild(VRButton.createButton(renderer));
+const vrBtn = document.createElement('button');
+vrBtn.textContent = 'ЗАГРУЗКА VR...';
+document.getElementById('vr-btn').appendChild(vrBtn);
+if (navigator.xr) {
+  navigator.xr.isSessionSupported('immersive-vr').then(ok => {
+    vrBtn.textContent = ok ? 'ENTER VR' : 'VR ШЛЕМ НЕ НАЙДЕН (ОТКРОЙТЕ В QUEST)';
+    if (ok) vrBtn.onclick = async () => {
+      const ses = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+      renderer.xr.setSession(ses);
+      document.getElementById('overlay').style.display = 'none';
+    };
+  });
+} else {
+  vrBtn.textContent = 'ОТКРОЙТЕ ССЫЛКУ В META QUEST BROWSER';
+}
 
 const hemiLight = new THREE.HemisphereLight(0xe6f2ff, 0x3b4a30, 1.15);
 scene.add(hemiLight);
