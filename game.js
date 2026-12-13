@@ -1,6 +1,5 @@
-import * as THREE from 'three';
-import { VRButton } from 'three/addons/webxr/VRButton.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as THREE from 'https://esm.sh';
+import { VRButton } from 'https://esm.sh';
 
 // 1. РЕНДЕР И ОПТИМИЗАЦИЯ META QUEST 3S (72-90 FPS)
 const scene = new THREE.Scene();
