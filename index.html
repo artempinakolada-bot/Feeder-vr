@@ -10,7 +10,6 @@
   p { max-width:600px; color:#d0dad4; line-height:1.5; margin-bottom:24px; font-size:15px; }
   #vr-btn button { padding:16px 36px; font-size:20px; font-weight:bold; background:#689f38; color:#fff; border:2px solid #a4d65e; border-radius:8px; cursor:pointer; }
 </style>
-<script src="https://cloudflare.com"></script>
 </head>
 <body>
 <div id="overlay">
@@ -22,7 +21,14 @@
 window.onerror = (m, s, l) => {
   document.getElementById('overlay').innerHTML += `<div style="margin-top:15px;padding:10px;background:#b71c1c;border-radius:6px;font-family:monospace;">Ошибка (строка ${l}): ${m}</div>`;
 };
+const lib = document.createElement('script');
+lib.src = 'https://cloudflare.com' + '/ajax/libs/three.js/0.158.0/three.min.js';
+lib.onload = () => {
+  const game = document.createElement('script');
+  game.src = './game.js';
+  document.body.appendChild(game);
+};
+document.head.appendChild(lib);
 </script>
-<script src="./game.js"></script>
 </body>
 </html>
