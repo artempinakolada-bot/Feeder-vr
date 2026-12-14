@@ -64,14 +64,14 @@
     });
     window.addEventListener('unhandledrejection', (e) => {
       const el = document.getElementById('debug-log');
-      if (el) el.textContent += '\nОшибка загрузки модуля: ' + e.reason;
+      if (el) el.textContent += '\nОшибка модуля: ' + e.reason;
     });
   </script>
   <script type="importmap">
     {
       "imports": {
-        "three": "https://jsdelivr.net",
-        "three/addons/": "https://jsdelivr.net"
+        "three": "https://unpkg.com",
+        "three/addons/": "https://unpkg.com"
       }
     }
   </script>
@@ -86,6 +86,6 @@
     <div id="debug-log"></div>
   </div>
 
-  <script type="module" src="./js/game.js?v=2"></script>
+  <script type="module" src="./js/game.js?v=3"></script>
 </body>
 </html>
