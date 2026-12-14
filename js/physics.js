@@ -15,22 +15,46 @@ export class TacklePhysics {
 
     this.state = {
       mode: 'feeder',         // 'feeder' | 'marker' | 'sonar'
-      phase: 'idle',          // 'idle' | 'aiming' | 'flying' | 'sinking' | 'bottom' | 'retrieving' | 'fight'
+      phase: 'idle',          // 'idle' | 'aiming' | 'freefall' | 'flying' | 'sinking' | 'bottom' | 'fight'
       bailOpen: false,
-      clipDistance: 21.0,     // заклипсованная дистанция (м)
-      lineOut: 0.6,           // длина выпущенного шнура (м)
-      dragThreshold: 3.8,     // усилие фрикциона (кг)
-      tension: 0.0,           // текущее натяжение (кг)
-      feederFilled: false,    // забита ли кормушка прикормкой
-      sinkerWeight: 0.08,     // вес оснастки (кг, 80г)
+      clipDistance: 25.0,
+      lineOut: 0.6,
+      dragThreshold: 3.8,
+      tension: 0.0,
+      feederFilled: false,
+      hasPebbles: false,
+      baseWeight: 0.08,       // 80г пустая кормушка / груз
+      totalWeight: 0.08,
+      isGrabbingKnob: false,
       rigPos: this.rigPos
     };
 
-    this.feederMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.016, 0.016, 0.045, 12),
-      new THREE.MeshStandardMaterial({ color: 0x24282e, roughness: 0.4, metalness: 0.7 })
+    // Детализированная оснастка: кормушка-клетка + набитая прикормка + поводок с крючком
+    this.rigGroup = new THREE.Group();
+    this.cageMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.016, 0.016, 0.048, 12, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x24282e, roughness: 0.4, metalness: 0.8, wireframe: true })
     );
-    this.scene.add(this.feederMesh);
+    this.leadMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.018, 0.046, 0.006),
+      new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.5, metalness: 0.7 })
+    );
+    this.leadMesh.position.z = 0.015;
+
+    this.baitPlugMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0145, 0.0145, 0.044, 12),
+      new THREE.MeshStandardMaterial({ color: 0x4f3822, roughness: 0.95 })
+    );
+    this.baitPlugMesh.visible = false;
+
+    const hookMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(0.005, 0.0008, 6, 12, Math.PI * 1.4),
+      new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.9, roughness: 0.2 })
+    );
+    hookMesh.position.set(0, -0.14, 0);
+
+    this.rigGroup.add(this.cageMesh, this.leadMesh, this.baitPlugMesh, hookMesh);
+    this.scene.add(this.rigGroup);
 
     const lineGeo = new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(),
@@ -39,12 +63,13 @@ export class TacklePhysics {
     ]);
     this.lineMesh = new THREE.Line(
       lineGeo,
-      new THREE.LineBasicMaterial({ color: 0x9ab87a, transparent: true, opacity: 0.75 })
+      new THREE.LineBasicMaterial({ color: 0x9ab87a, transparent: true, opacity: 0.78 })
     );
     this.scene.add(this.lineMesh);
 
     this.prevTipPos = new THREE.Vector3();
     this.tipVelocity = new THREE.Vector3();
+    this.prevHandleAngle = null;
     this.dragSoundTimer = 0;
     this.bottomFeelTimer = 0;
   }
@@ -58,8 +83,9 @@ export class TacklePhysics {
 
   setMode(mode) {
     this.state.mode = mode;
-    this.feederMesh.visible = mode !== 'sonar';
+    this.rigGroup.visible = mode !== 'sonar';
     this.sonarBobber.visible = mode === 'sonar';
+    this._recalcWeight();
   }
 
   setClip(dist) {
@@ -67,16 +93,36 @@ export class TacklePhysics {
     this.rig.pulseHaptic('right', 0.25, 25);
   }
 
-  fillFeederFromBucket(bucketPos) {
-    if (this.state.mode !== 'feeder') return false;
-    if (this.rigPos.distanceTo(bucketPos) < 0.28) {
-      this.state.feederFilled = true;
-      this.rig.pulseHaptic('right', 0.2, 40);
-      return true;
+  _recalcWeight() {
+    if (this.state.mode === 'sonar') {
+      this.state.totalWeight = 0.06;
+    } else if (this.state.mode === 'marker') {
+      this.state.totalWeight = 0.11;
+    } else {
+      this.state.totalWeight =
+        this.state.baseWeight +
+        (this.state.feederFilled ? 0.05 : 0) +
+        (this.state.hasPebbles ? 0.035 : 0);
     }
-    return false;
+    this.baitPlugMesh.visible = this.state.mode === 'feeder' && (this.state.feederFilled || this.state.hasPebbles);
   }
-  update(dt, rodHandSide, fishForce = null, onFeederLanded = null) {
+
+  checkStationInteractions(camp) {
+    if (this.state.mode !== 'feeder') return;
+
+    if (!this.state.feederFilled && this.rigPos.distanceTo(camp.bucketPos) < 0.26) {
+      this.state.feederFilled = true;
+      this._recalcWeight();
+      this.rig.pulseHaptic('right', 0.25, 45);
+    }
+
+    if (!this.state.hasPebbles && this.rigPos.distanceTo(camp.pebblesPos) < 0.16) {
+      this.state.hasPebbles = true;
+      this._recalcWeight();
+      this.rig.pulseHaptic('right', 0.3, 35);
+    }
+  }
+    update(dt, rodHandSide, fishForce = null, onFeederLanded = null) {
     const tipWorld = new THREE.Vector3();
     this.rod.tulipRing.getWorldPosition(tipWorld);
 
@@ -92,11 +138,11 @@ export class TacklePhysics {
     const otherSide = rodHandSide === 'right' ? 'left' : 'right';
     const otherInput = this.rig.inputState[otherSide];
 
-    // 1. Откидывание/закрытие дужки свободной рукой возле катушки
+    // 1. Откидывание / закрытие дужки левой рукой у катушки (Trigger)
     if (otherInput && otherInput.controller) {
       const otherPos = new THREE.Vector3();
       otherInput.controller.getWorldPosition(otherPos);
-      if (otherPos.distanceTo(reelExitWorld) < 0.16 && otherInput.trigger && !this._bailLock) {
+      if (otherPos.distanceTo(reelExitWorld) < 0.18 && otherInput.trigger && !this._bailLock) {
         this.toggleBail();
         this._bailLock = true;
       } else if (!otherInput.trigger) {
@@ -104,18 +150,62 @@ export class TacklePhysics {
       }
     }
 
-    // 2. Подготовка к забросу (зажат курок — палец прижимает шнур к бланку)
-    if (handInput && handInput.trigger && (this.state.phase === 'idle' || this.state.phase === 'aiming')) {
+    // 2. Ручное вращение за кноб катушки с «прилипанием» кисти
+    let manualReelingMeters = 0;
+    if (otherInput && otherInput.controller && otherInput.grip) {
+      const ctrlPos = new THREE.Vector3();
+      otherInput.controller.getWorldPosition(ctrlPos);
+      const knobWorld = new THREE.Vector3();
+      this.reel.knob.getWorldPosition(knobWorld);
+
+      if (this.state.isGrabbingKnob || ctrlPos.distanceTo(knobWorld) < 0.16) {
+        this.state.isGrabbingKnob = true;
+
+        const localHand = this.reel.handlePivot.parent.worldToLocal(ctrlPos.clone());
+        const angle = Math.atan2(localHand.z, localHand.y);
+
+        if (this.prevHandleAngle !== null) {
+          let delta = angle - this.prevHandleAngle;
+          if (delta > Math.PI) delta -= Math.PI * 2;
+          if (delta < -Math.PI) delta += Math.PI * 2;
+
+          this.reel.handlePivot.rotation.x += delta;
+          this.reel.rotorGroup.rotation.y += delta * 4.9;
+
+          if (delta > 0 && !this.state.bailOpen) {
+            manualReelingMeters = (delta / (Math.PI * 2)) * 0.85;
+          }
+        }
+        this.prevHandleAngle = angle;
+
+        const newKnobWorld = new THREE.Vector3();
+        this.reel.knob.getWorldPosition(newKnobWorld);
+        this.rig.hands[otherSide].root.position.copy(
+          otherInput.controller.worldToLocal(newKnobWorld)
+        );
+      }
+    } else {
+      this.state.isGrabbingKnob = false;
+      this.prevHandleAngle = null;
+      this.rig.hands[otherSide].root.position.set(0, 0, 0);
+    }
+
+    // 3. Удержание шнура пальцем (Trigger на руке с удилищем)
+    const fingerHoldingLine = handInput && handInput.trigger;
+
+    if (fingerHoldingLine && (this.state.phase === 'idle' || this.state.phase === 'aiming' || this.state.phase === 'freefall')) {
       this.state.phase = 'aiming';
-      const targetHang = tipWorld.clone().add(new THREE.Vector3(0, -0.55, 0));
-      this.rigPos.lerp(targetHang, dt * 12);
+      const hangLen = Math.max(0.45, Math.min(1.2, this.state.lineOut));
+      const targetHang = tipWorld.clone().add(new THREE.Vector3(0, -hangLen, 0));
+      this.rigPos.lerp(targetHang, dt * 14);
       this.rigVel.copy(this.tipVelocity);
     }
 
-    // 3. МОМЕНТ ОТПУСКАНИЯ КУРКА — БРОСОК
-    if (this.state.phase === 'aiming' && handInput && !handInput.trigger) {
+    // 4. Отпускание курка: силовой заброс или свободное падение при открытой дужке
+    if (!fingerHoldingLine && (this.state.phase === 'aiming' || this.state.phase === 'idle' || this.state.phase === 'freefall')) {
       const speed = this.tipVelocity.length();
-      if (speed > 2.2) {
+
+      if (this.state.phase === 'aiming' && speed > 2.4) {
         if (!this.state.bailOpen) {
           this.state.phase = 'idle';
           this.rig.pulseHaptic(rodHandSide, 0.95, 140);
@@ -123,98 +213,139 @@ export class TacklePhysics {
         } else {
           this.state.phase = 'flying';
           const wetPenalty = 1.0 - this.world.env.wetness * 0.12;
-          this.rigVel.copy(this.tipVelocity).multiplyScalar(1.85 * wetPenalty);
-          this.rigVel.y = Math.max(4.5, this.rigVel.y + 5.2);
+          const forwardDir = new THREE.Vector3(this.tipVelocity.x, 0, this.tipVelocity.z);
+          if (forwardDir.length() < 0.2) forwardDir.set(0, 0, -1);
+          forwardDir.normalize();
+
+          const power = Math.min(26, speed * 2.4 * wetPenalty);
+          this.rigVel.set(
+            forwardDir.x * power,
+            Math.max(4.8, this.tipVelocity.y * 1.4 + power * 0.42),
+            forwardDir.z * power
+          );
           this.rig.pulseHaptic(rodHandSide, 0.45, 60);
+        }
+      } else if (this.state.bailOpen) {
+        this.state.phase = 'freefall';
+        this.rigVel.y -= 9.81 * dt;
+        this.rigPos.addScaledVector(this.rigVel, dt);
+        this.state.lineOut = tipWorld.distanceTo(this.rigPos);
+
+        const groundY = this.rigPos.z < -0.5 ? 0 : 0.02;
+        if (this.rigPos.y <= groundY) {
+          this.rigPos.y = groundY;
+          this.rigVel.set(0, 0, 0);
+          if (this.rigPos.z < -0.5) {
+            this.audio.playSplash(0.35);
+            this.state.phase = this.state.mode === 'sonar' ? 'bottom' : 'sinking';
+          }
         }
       } else {
         this.state.phase = 'idle';
+        const hangLen = Math.max(0.45, Math.min(1.2, this.state.lineOut));
+        const targetHang = tipWorld.clone().add(new THREE.Vector3(0, -hangLen, 0));
+        this.rigPos.lerp(targetHang, dt * 10);
       }
     }
 
-    // 4. Полёт оснастки в воздухе (гравитация, ветер и удар в клипсу)
+      // 5. Полёт оснастки в воздухе + удар в клипсу
     if (this.state.phase === 'flying') {
       this.rigVel.y -= 9.81 * dt;
-      this.rigVel.x += this.world.env.windDirection.x * this.world.env.windSpeed * 0.14 * dt;
-      this.rigVel.z += this.world.env.windDirection.y * this.world.env.windSpeed * 0.14 * dt;
+      this.rigVel.x += this.world.env.windDirection.x * this.world.env.windSpeed * 0.12 * dt;
+      this.rigVel.z += this.world.env.windDirection.y * this.world.env.windSpeed * 0.12 * dt;
 
       this.rigPos.addScaledVector(this.rigVel, dt);
-      const distFromShore = Math.max(0, -this.rigPos.z);
-      this.state.lineOut = Math.hypot(this.rigPos.x, distFromShore, tipWorld.y - this.rigPos.y);
+      const distFromShore = Math.hypot(this.rigPos.x, Math.max(0, -this.rigPos.z));
+      this.state.lineOut = distFromShore;
 
       if (this.state.lineOut >= this.state.clipDistance) {
-        this.rigVel.x *= 0.05;
-        this.rigVel.z *= 0.05;
+        this.rigVel.x *= 0.04;
+        this.rigVel.z *= 0.04;
         this.rig.pulseHaptic(rodHandSide, 0.85, 90);
       }
 
       if (this.rigPos.y <= 0) {
         this.rigPos.y = 0;
-        const splashPower = this.state.mode === 'sonar' ? 0.35 : 0.75;
-        this.audio.playSplash(splashPower);
+        this.audio.playSplash(this.state.mode === 'sonar' ? 0.35 : 0.75);
         this.rig.pulseHaptic(rodHandSide, 0.3, 45);
         this.state.phase = this.state.mode === 'sonar' ? 'bottom' : 'sinking';
       }
     }
-    // 5. Погружение кормушки/маркерного груза на дно
+
+    // 6. Погружение на дно
     if (this.state.phase === 'sinking') {
-      const dist = Math.max(0, -this.rigPos.z);
+      const dist = Math.hypot(this.rigPos.x, Math.max(0, -this.rigPos.z));
       const bottom = this.world.getBottomInfo(this.rigPos.x, dist);
-      const sinkSpeed = 0.65 + this.state.sinkerWeight * 4.5;
+      const sinkSpeed = 0.55 + this.state.totalWeight * 4.8;
       this.rigPos.y -= sinkSpeed * dt;
-      this.state.tension = 0.35;
 
       if (this.rigPos.y <= -bottom.depth) {
         this.rigPos.y = -bottom.depth;
         this.state.phase = 'bottom';
-        this.state.tension = 0.05;
         this.rig.pulseHaptic(rodHandSide, 0.25, 40);
 
         if (onFeederLanded) {
           onFeederLanded(this.rigPos.x, dist, this.state.feederFilled);
         }
         this.state.feederFilled = false;
+        this.state.hasPebbles = false;
+        this._recalcWeight();
       }
     }
 
-    // 6. Подмотка катушкой (кнопка Grip второй рукой) и стук дна в джойстик
-    const isReeling = otherInput && otherInput.grip && !this.state.bailOpen;
-    if (isReeling && (this.state.phase === 'bottom' || this.state.phase === 'retrieving' || this.state.phase === 'fight')) {
-      const reelSpeed = 1.45;
-      this.reel.handlePivot.rotation.x += dt * 14;
-      this.reel.rotorGroup.rotation.y += dt * 14 * 4.9;
+    // 7. Ручная подмотка за кноб катушки (протяжка по дну / проводка эхолота / вываживание)
+    if (manualReelingMeters > 0) {
+      const toRod = new THREE.Vector3(tipWorld.x, this.rigPos.y, tipWorld.z).sub(this.rigPos);
+      const horizDist = Math.hypot(toRod.x, toRod.z);
 
-      const toRod = new THREE.Vector3(0, this.rigPos.y, 0).sub(this.rigPos).normalize();
-      this.rigPos.addScaledVector(toRod, reelSpeed * dt);
+      if (horizDist > 0.2) {
+        toRod.y = 0;
+        toRod.normalize();
+        this.rigPos.addScaledVector(toRod, manualReelingMeters);
+        this.state.lineOut = Math.max(0.5, this.state.lineOut - manualReelingMeters);
 
-      const dist = Math.max(0, -this.rigPos.z);
-      const bottom = this.world.getBottomInfo(this.rigPos.x, dist);
-      this.rigPos.y = this.state.mode === 'sonar' ? 0.02 : -bottom.depth;
+        const newDist = Math.hypot(this.rigPos.x, Math.max(0, -this.rigPos.z));
+        const bottom = this.world.getBottomInfo(this.rigPos.x, newDist);
 
-      this.bottomFeelTimer -= dt;
-      if (this.bottomFeelTimer <= 0 && this.state.mode !== 'sonar') {
-        if (bottom.bottomType === 'stones') {
-          this.rig.pulseHaptic(rodHandSide, 0.9, 38);
-          this.bottomFeelTimer = 0.14 + Math.random() * 0.12;
-        } else if (bottom.bottomType === 'shell') {
-          this.rig.pulseHaptic(rodHandSide, 0.62, 22);
-          this.bottomFeelTimer = 0.07 + Math.random() * 0.06;
-        } else if (bottom.bottomType === 'sand') {
-          this.rig.pulseHaptic(rodHandSide, 0.18, 16);
-          this.bottomFeelTimer = 0.09;
-        } else {
-          this.rig.pulseHaptic(rodHandSide, 0.05, 30);
-          this.bottomFeelTimer = 0.25;
+        if (this.state.phase === 'bottom' || this.state.phase === 'fight') {
+          this.rigPos.y = this.state.mode === 'sonar' ? 0.02 : -bottom.depth;
+        }
+
+        if (this.state.phase === 'bottom' && this.state.mode !== 'sonar') {
+          this.bottomFeelTimer -= dt;
+          if (this.bottomFeelTimer <= 0) {
+            if (bottom.bottomType === 'stones') {
+              this.rig.pulseHaptic(rodHandSide, 0.9, 38);
+              this.bottomFeelTimer = 0.14;
+            } else if (bottom.bottomType === 'shell') {
+              this.rig.pulseHaptic(rodHandSide, 0.62, 22);
+              this.bottomFeelTimer = 0.08;
+            } else if (bottom.bottomType === 'sand') {
+              this.rig.pulseHaptic(rodHandSide, 0.18, 16);
+              this.bottomFeelTimer = 0.1;
+            } else {
+              this.rig.pulseHaptic(rodHandSide, 0.05, 30);
+              this.bottomFeelTimer = 0.22;
+            }
+          }
         }
       }
 
-      if (dist <= 1.5) {
+      if (horizDist <= 1.2 && this.state.phase !== 'fight') {
         this.state.phase = 'idle';
-        this.rigPos.copy(tipWorld).add(new THREE.Vector3(0, -0.5, 0));
+        this.state.lineOut = 0.55;
+        this.rigPos.copy(tipWorld).add(new THREE.Vector3(0, -0.55, 0));
       }
     }
 
-    // 7. Нагрузка при вываживании рыбы и сработка фрикциона
+    // 8. Нагрузка при вываживании и прогиб вершинки от веса оснастки
+    let staticWeightLoad = 0;
+    if (this.state.phase === 'idle' || this.state.phase === 'aiming' || this.state.phase === 'sinking') {
+      staticWeightLoad = this.state.totalWeight * 6.5;
+    } else if (this.state.phase === 'bottom') {
+      staticWeightLoad = 0.35;
+    }
+
     if (fishForce && fishForce.pullKg > 0) {
       this.state.tension = fishForce.pullKg;
       if (fishForce.pullKg > this.state.dragThreshold) {
@@ -232,14 +363,16 @@ export class TacklePhysics {
       if (fishForce.jerkIntensity > 0) {
         this.rig.pulseHaptic(rodHandSide, fishForce.jerkIntensity, 95);
       }
+    } else if (this.state.phase !== 'fight') {
+      this.state.tension = Math.max(this.state.tension * 0.85, staticWeightLoad);
     }
 
-    // 8. Динамический изгиб бланка «Дралка Мастер» и квивертипа
-    const bend = THREE.MathUtils.clamp(this.state.tension * 0.18, 0, 0.85);
+    // 9. Динамический изгиб бланка «Дралка Мастер» и квивертипа
+    const bend = THREE.MathUtils.clamp(this.state.tension * 0.22, 0, 0.9);
     this.rod.midPivot.rotation.x = THREE.MathUtils.lerp(this.rod.midPivot.rotation.x, bend * 0.45, dt * 14);
-    this.rod.tipPivot.rotation.x = THREE.MathUtils.lerp(this.rod.tipPivot.rotation.x, bend * 1.15, dt * 18);
+    this.rod.tipPivot.rotation.x = THREE.MathUtils.lerp(this.rod.tipPivot.rotation.x, bend * 1.25, dt * 18);
 
-    this.feederMesh.position.copy(this.rigPos);
+    this.rigGroup.position.copy(this.rigPos);
     this.sonarBobber.position.copy(this.rigPos);
 
     const linePts = this.lineMesh.geometry.attributes.position;
