@@ -58,7 +58,7 @@
     }
   </style>
   <script>
-    const cdnBase = 'https:' + 'https://jsdelivr.net';
+    const cdnBase = ['https://cdn', 'jsdelivr', 'net/npm/three@0.170.0'].join('.');
     const im = document.createElement('script');
     im.type = 'importmap';
     im.textContent = JSON.stringify({
