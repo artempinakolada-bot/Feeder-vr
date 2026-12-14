@@ -160,7 +160,6 @@ function sfx(type) {
   }
 }
 
-const LOCATIONS = {
   toshnya:  { name: 'Р. Тошня (Изгиб 30м)',    photo: './photos/toshnya.jpg', flowSpeed: 0.35, minFeederG: 40,  hasOppositeBank: true,  skyTop: '#7fa8c9', skyBot: '#e3ede6', waterCol: 0x1e382d, fish: ['bream', 'roach', 'dace', 'white_bream', 'perch', 'crucian_s'] },
   volkhov:  { name: 'Р. Волхов (Бровка 34м)',  photo: './photos/volkhov.jpg', flowSpeed: 0.65, minFeederG: 80,  hasOppositeBank: false, skyTop: '#6b9ac4', skyBot: '#d9e6f0', waterCol: 0x224f4a, fish: ['bream', 'white_bream', 'blue_bream', 'ide', 'roach', 'perch'] },
   dam_spb:  { name: 'Дамба Финского залива',   photo: './photos/dam.jpg',     flowSpeed: 0.20, minFeederG: 50,  hasOppositeBank: false, skyTop: '#8aa4b8', skyBot: '#dce3e8', waterCol: 0x294d5c, fish: ['bream', 'crucian_s', 'white_bream', 'roach', 'rudd', 'carp'] },
