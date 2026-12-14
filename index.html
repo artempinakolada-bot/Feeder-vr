@@ -36,6 +36,14 @@
       color: #9fb0c0;
       margin-bottom: 24px;
     }
+    #debug-log {
+      margin-top: 16px;
+      max-width: 680px;
+      color: #ff6b6b;
+      font-family: monospace;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+    }
     #VRButton {
       position: static !important;
       padding: 16px 32px !important;
@@ -49,6 +57,16 @@
       box-shadow: 0 8px 24px rgba(255, 123, 28, 0.35);
     }
   </style>
+  <script>
+    window.addEventListener('error', (e) => {
+      const el = document.getElementById('debug-log');
+      if (el) el.textContent += '\nОшибка: ' + e.message + ' (' + e.filename + ':' + e.lineno + ')';
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const el = document.getElementById('debug-log');
+      if (el) el.textContent += '\nОшибка загрузки модуля: ' + e.reason;
+    });
+  </script>
   <script type="importmap">
     {
       "imports": {
@@ -65,8 +83,9 @@
       Реалистичный симулятор фидерной ловли для Meta Quest 3S.<br />
       Сядьте в кресло, наденьте шлем и нажмите кнопку входа в VR.
     </p>
+    <div id="debug-log"></div>
   </div>
 
-  <script type="module" src="./js/game.js"></script>
+  <script type="module" src="./js/game.js?v=2"></script>
 </body>
 </html>
