@@ -125,7 +125,7 @@ const LOCATIONS = {
     name: 'Р. Тошня (Изгиб у луга 30м)',
     photo: './photos/toshnya.jpg',
     fallbackUrl: 'https://polyhaven.org',
-    coords:, flowSpeed: 0.35, minFeederG: 40, hasOppositeBank: true,
+    flovSpeed:, flowSpeed: 0.35, minFeederG: 40, hasOppositeBank: true,
     skyTop: '#7fa8c9', skyBot: '#e3ede6', waterCol: 0x1e382d,
     fish: ['bream', 'roach', 'dace', 'white_bream', 'perch', 'crucian_s']
   },
@@ -133,7 +133,7 @@ const LOCATIONS = {
     name: 'Р. Волхов (Бровка 34м)',
     photo: './photos/volkhov.jpg',
     fallbackUrl: 'https://polyhaven.org',
-    coords:, flowSpeed: 0.65, minFeederG: 80, hasOppositeBank: false,
+    flovSpeed:, flowSpeed: 0.65, minFeederG: 80, hasOppositeBank: false,
     skyTop: '#6b9ac4', skyBot: '#d9e6f0', waterCol: 0x224f4a,
     fish: ['bream', 'white_bream', 'blue_bream', 'ide', 'roach', 'perch']
   },
@@ -141,7 +141,7 @@ const LOCATIONS = {
     name: 'Дамба Финского залива',
     photo: './photos/dam.jpg',
     fallbackUrl: 'https://polyhaven.org',
-    coords:, flowSpeed: 0.20, minFeederG: 50, hasOppositeBank: false,
+    flovSpeed:, flowSpeed: 0.20, minFeederG: 50, hasOppositeBank: false,
     skyTop: '#8aa4b8', skyBot: '#dce3e8', waterCol: 0x294d5c,
     fish: ['bream', 'crucian_s', 'white_bream', 'roach', 'rudd', 'carp']
   },
@@ -149,7 +149,7 @@ const LOCATIONS = {
     name: 'Р. Нева (Свал 42м)',
     photo: './photos/neva.jpg',
     fallbackUrl: 'https://polyhaven.org',
-    coords:, flowSpeed: 1.00, minFeederG: 120, hasOppositeBank: false,
+    flowSpeed: 1.00, minFeederG: 120, hasOppositeBank: false,
     skyTop: '#708fa6', skyBot: '#cfd9e0', waterCol: 0x1c3f4d,
     fish: ['bream', 'vimba', 'ide', 'white_bream', 'roach', 'eel']
   }
