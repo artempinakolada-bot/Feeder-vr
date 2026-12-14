@@ -102,69 +102,72 @@ const LOCATIONS = {
   neva_spb: { name: 'Р. Нева (Свал 42м)',      photo: './photos/neva.jpg',    flowSpeed: 1.00, minFeederG: 120, hasOppositeBank: false, skyTop: '#708fa6', skyBot: '#cfd9e0', waterCol: 0x1c3f4d, fish: ['bream', 'vimba', 'ide', 'white_bream', 'roach', 'eel'] }
 };
 
-function initEnvironmentAudio() {
-  if (envAudioStarted) return;
-  if (actx.state === 'suspended') actx.resume();
-  envAudioStarted = true;
-  const bufLen = actx.sampleRate * 4, buf = actx.createBuffer(1, bufLen, actx.sampleRate), data = buf.getChannelData(0);
-  let lastOut = 0;
-  for (let i = 0; i < bufLen; i++) {
-    const white = Math.random() * 2 - 1;
-    data[i] = ((lastOut + 0.03 * white) / 1.03) * 0.18;
-    lastOut = data[i] / 0.18;
-  }
-  const noiseSrc = actx.createBufferSource(); noiseSrc.buffer = buf; noiseSrc.loop = true;
-  const waveFilter = actx.createBiquadFilter(); waveFilter.type = 'lowpass'; waveFilter.frequency.value = 320;
-  const lfo = actx.createOscillator(); lfo.frequency.value = 0.18;
-  const lfoGain = actx.createGain(); lfoGain.gain.value = 140;
-  lfo.connect(lfoGain); lfoGain.connect(waveFilter.frequency);
-  const envGain = actx.createGain(); envGain.gain.value = 0.28;
-  noiseSrc.connect(waveFilter); waveFilter.connect(envGain); envGain.connect(actx.destination);
-  noiseSrc.start(); lfo.start();
-  setInterval(() => {
-    if (actx.state !== 'running') return;
-    const t = actx.currentTime, isBigWater = save.loc === 'dam_spb' || save.loc === 'neva_spb';
-    const osc = actx.createOscillator(), g = actx.createGain(); osc.connect(g); g.connect(actx.destination);
-    osc.type = 'sine';
-    if (isBigWater) {
-      osc.frequency.setValueAtTime(1450, t); osc.frequency.exponentialRampToValueAtTime(2100, t + 0.12); osc.frequency.exponentialRampToValueAtTime(980, t + 0.45);
-      g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
-      osc.start(t); osc.stop(t + 0.5);
-    } else {
-      osc.frequency.setValueAtTime(3200, t); osc.frequency.setValueAtTime(3800, t + 0.07); osc.frequency.setValueAtTime(3100, t + 0.14);
-      g.gain.setValueAtTime(0.025, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-      osc.start(t); osc.stop(t + 0.24);
-    }
-  }, 6500);
-}
-
-function sfx(type) {
-  initEnvironmentAudio();
-  const t = actx.currentTime, osc = actx.createOscillator(), gain = actx.createGain();
-  osc.connect(gain); gain.connect(actx.destination);
-  if (type === 'click') {
-    osc.type = 'square'; osc.frequency.setValueAtTime(1150, t); osc.frequency.exponentialRampToValueAtTime(320, t + 0.022);
-    gain.gain.setValueAtTime(0.08, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.024); osc.start(t); osc.stop(t + 0.025);
-  } else if (type === 'bail_snap') {
-    osc.type = 'triangle'; osc.frequency.setValueAtTime(1800, t); osc.frequency.exponentialRampToValueAtTime(420, t + 0.045);
-    gain.gain.setValueAtTime(0.14, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05); osc.start(t); osc.stop(t + 0.055);
-  } else if (type === 'whoosh') {
-    osc.type = 'sine'; osc.frequency.setValueAtTime(180, t); osc.frequency.exponentialRampToValueAtTime(520, t + 0.14);
-    gain.gain.setValueAtTime(0.12, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28); osc.start(t); osc.stop(t + 0.29);
-  } else if (type === 'splash') {
-    osc.type = 'triangle'; osc.frequency.setValueAtTime(190, t); osc.frequency.exponentialRampToValueAtTime(42, t + 0.32);
-    gain.gain.setValueAtTime(0.24, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34); osc.start(t); osc.stop(t + 0.35);
-  } else if (type === 'bell') {
-    osc.type = 'sine'; osc.frequency.setValueAtTime(2800, t); osc.frequency.setValueAtTime(3550, t + 0.06);
-    gain.gain.setValueAtTime(0.14, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32); osc.start(t); osc.stop(t + 0.33);
-  }
-}
-
-  toshnya:  { name: 'Р. Тошня (Изгиб 30м)',    photo: './photos/toshnya.jpg', flowSpeed: 0.35, minFeederG: 40,  hasOppositeBank: true,  skyTop: '#7fa8c9', skyBot: '#e3ede6', waterCol: 0x1e382d, fish: ['bream', 'roach', 'dace', 'white_bream', 'perch', 'crucian_s'] },
-  volkhov:  { name: 'Р. Волхов (Бровка 34м)',  photo: './photos/volkhov.jpg', flowSpeed: 0.65, minFeederG: 80,  hasOppositeBank: false, skyTop: '#6b9ac4', skyBot: '#d9e6f0', waterCol: 0x224f4a, fish: ['bream', 'white_bream', 'blue_bream', 'ide', 'roach', 'perch'] },
-  dam_spb:  { name: 'Дамба Финского залива',   photo: './photos/dam.jpg',     flowSpeed: 0.20, minFeederG: 50,  hasOppositeBank: false, skyTop: '#8aa4b8', skyBot: '#dce3e8', waterCol: 0x294d5c, fish: ['bream', 'crucian_s', 'white_bream', 'roach', 'rudd', 'carp'] },
-  neva_spb: { name: 'Р. Нева (Свал 42м)',      photo: './photos/neva.jpg',    flowSpeed: 1.00, minFeederG: 120, hasOppositeBank: false, skyTop: '#708fa6', skyBot: '#cfd9e0', waterCol: 0x1c3f4d, fish: ['bream', 'vimba', 'ide', 'white_bream', 'roach', 'eel'] }
+const FISH_DB = {
+  bream:       { name: 'Лещ',                 minW: 0.45, maxW: 6.8,  trophyW: 4.4,  rareW: 6.0,  price: 9.2,  xp: 220, col: '#8f7d64', shape: 'deep',   baits: ['pearl', 'maggot', 'worm', 'garlic_dough', 'boilie', 'sandwich'] },
+  white_bream: { name: 'Густера',             minW: 0.15, maxW: 1.8,  trophyW: 1.2,  rareW: 1.6,  price: 8.0,  xp: 180, col: '#b8c0c4', shape: 'deep',   baits: ['maggot', 'pearl', 'worm', 'bloodworm', 'sandwich'] },
+  blue_bream:  { name: 'Синец',               minW: 0.15, maxW: 1.4,  trophyW: 0.9,  rareW: 1.25, price: 11.5, xp: 240, col: '#7d92a6', shape: 'deep',   baits: ['maggot', 'bloodworm', 'pearl', 'sandwich'] },
+  vimba:       { name: 'Рыбец (Сырть)',       minW: 0.25, maxW: 2.2,  trophyW: 1.5,  rareW: 1.95, price: 14.5, xp: 290, col: '#75828a', shape: 'normal', baits: ['worm', 'maggot', 'bloodworm', 'sandwich'] },
+  ide:         { name: 'Язь',                 minW: 0.50, maxW: 5.8,  trophyW: 4.0,  rareW: 5.2,  price: 11.0, xp: 270, col: '#b59f6b', shape: 'normal', baits: ['pearl', 'worm', 'maggot', 'boilie'] },
+  roach:       { name: 'Плотва обыкновенная', minW: 0.10, maxW: 1.75, trophyW: 1.2,  rareW: 1.55, price: 7.5,  xp: 165, col: '#c4cdd4', shape: 'normal', baits: ['maggot', 'pearl', 'bloodworm', 'garlic_dough', 'sandwich'] },
+  dace:        { name: 'Елец',                minW: 0.06, maxW: 0.55, trophyW: 0.38, rareW: 0.48, price: 12.0, xp: 190, col: '#cfd6d9', shape: 'long',   baits: ['maggot', 'bloodworm', 'worm'] },
+  crucian_s:   { name: 'Карась серебряный',   minW: 0.18, maxW: 2.9,  trophyW: 1.9,  rareW: 2.6,  price: 6.0,  xp: 140, col: '#b5bec4', shape: 'deep',   baits: ['garlic_dough', 'worm', 'pearl', 'maggot'] },
+  rudd:        { name: 'Красноперка',         minW: 0.12, maxW: 1.9,  trophyW: 1.3,  rareW: 1.7,  price: 8.8,  xp: 175, col: '#c2a655', shape: 'deep',   baits: ['maggot', 'bloodworm', 'pearl'] },
+  perch:       { name: 'Окунь',               minW: 0.12, maxW: 2.2,  trophyW: 1.6,  rareW: 2.0,  price: 8.5,  xp: 190, col: '#4c6b3c', shape: 'normal', stripe: true, baits: ['worm', 'maggot', 'bloodworm'] },
+  carp:        { name: 'Карп зеркальный',     minW: 1.40, maxW: 25.0, trophyW: 18.0, rareW: 23.0, price: 10.5, xp: 390, col: '#c29244', shape: 'mirror', baits: ['boilie', 'pearl', 'worm', 'garlic_dough'] },
+  eel:         { name: 'Угорь',               minW: 0.65, maxW: 5.4,  trophyW: 4.0,  rareW: 5.0,  price: 28.0, xp: 520, col: '#3b3e36', shape: 'long',   baits: ['worm', 'bloodworm'] }
 };
+
+const TACKLE_DB = {
+  tips: [
+    { id: 'tip_15', name: '1.5 oz (Зелёный — стояк / Тошня)', color: 0x76ff03 },
+    { id: 'tip_30', name: '3.0 oz (Оранжевый — Волхов / Дамба)', color: 0xff9100 },
+    { id: 'tip_50', name: '5.0 oz (Красный — сильное течение Невы)', color: 0xff2a00 }
+  ],
+  cages: [
+    { id: 'c_50',  name: 'Кормушка-клетка 50 г', grams: 50, price: 0 },
+    { id: 'c_90',  name: 'Кормушка-пуля 90 г', grams: 90, price: 35 },
+    { id: 'c_130', name: 'Грунтозацеп 130 г (Нева)', grams: 130, price: 65 },
+    { id: 'c_160', name: 'Грунтозацеп 160 г (Экстра)', grams: 160, price: 90 }
+  ],
+  leaderDiams: [
+    { id: 'd_010', name: 'Флюр 0.10 мм (тест 1.8 кг)', maxKg: 1.8 },
+    { id: 'd_012', name: 'Флюр 0.12 мм (тест 2.6 кг)', maxKg: 2.6 },
+    { id: 'd_014', name: 'Флюр 0.14 мм (тест 3.5 кг)', maxKg: 3.5 },
+    { id: 'd_018', name: 'Флюр 0.18 мм (тест 5.4 кг)', maxKg: 5.4 }
+  ],
+  hooks: [
+    { id: 'h_16', name: 'Крючок #16 (мелкий: мотыль, плотва)', minW: 0.05, maxW: 1.5 },
+    { id: 'h_12', name: 'Крючок #12 (средний: лещ, густера)', minW: 0.15, maxW: 4.5 },
+    { id: 'h_8',  name: 'Крючок #8 (крупный: крупный лещ, язь)', minW: 0.40, maxW: 9.0 },
+    { id: 'h_4',  name: 'Крючок #4 (карповый: бойлы, трофеи)', minW: 1.00, maxW: 25.0 }
+  ],
+  baits: [
+    { id: 'worm', name: 'Червь навозный', price: 0 },
+    { id: 'maggot', name: 'Опарыш белый', price: 15 },
+    { id: 'bloodworm', name: 'Мотыль крупный', price: 22 },
+    { id: 'sandwich', name: 'Бутерброд (Опарыш + Мотыль)', price: 30 },
+    { id: 'pearl', name: 'Перловка запаренная', price: 12 },
+    { id: 'garlic_dough', name: 'Тесто чесночное', price: 18 },
+    { id: 'boilie', name: 'Бойлы Специи 16 мм', price: 45 }
+  ],
+  sonars: [
+    { id: 'none', name: 'Рабочая кормушка (без эхолота)', price: 0 },
+    { id: 'praktik_8', name: 'Эхолот «Практик Маяк 8» (Оранжевый шар)', price: 120 },
+    { id: 'deeper_pro', name: 'Эхолот «Deeper CHIRP+ 2» (Высокая четкость)', price: 240 },
+    { id: 'lowrance_s', name: 'Эхолот «Lowrance Structure» (DownScan)', price: 380 }
+  ]
+};
+
+let save = JSON.parse(localStorage.getItem('feeder_vr_clean_v1') || 'null') || {
+  lvl: 21, xp: 94200, nextXp: 115000, silver: 580.0, feederSkill: 58.4,
+  en: 92, hun: 80, hp: 100, comf: 88, loc: 'toshnya',
+  tip: 'tip_15', cage: 'c_50', lDiam: 'd_014', hook: 'h_12', bait: 'maggot', activeSonar: 'none',
+  ownedCages: ['c_50', 'c_90'], ownedBaits: ['worm', 'maggot', 'pearl'], ownedSonars: ['none', 'praktik_8'],
+  net: new Array(), maxW: 0, dayW: 0
+};
+const persist = () => localStorage.setItem('feeder_vr_clean_v1', JSON.stringify(save));
+const getWeakestLinkKg = () => Math.min(9.8, (TACKLE_DB.leaderDiams.find(d => d.id === save.lDiam) || TACKLE_DB.leaderDiams[2]).maxKg);
+
 const texLoader = new THREE.TextureLoader();
 const skyMat = new THREE.MeshBasicMaterial();
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(230, 32, 20).scale(-1, 1, 1), skyMat));
@@ -400,3 +403,223 @@ function makePanel(w, h, pw, ph) {
 const hud = makePanel(1280, 320, 1.15, 0.29); hud.m.material.depthTest = false; hud.m.position.set(0, -0.34, -0.95); hud.m.rotation.x = -0.22; camera.add(hud.m);
 const card = makePanel(1280, 768, 1.6, 0.96); card.m.visible = false; scene.add(card.m);
 const menu = makePanel(1400, 860, 1.75, 1.08); menu.m.visible = false; scene.add(menu.m);
+function drawHUD() {
+  const c = hud.cx; c.clearRect(0, 0, 1280, 320);
+  const maxKg = getWeakestLinkKg(), lr = Math.min(1, st.load / maxKg);
+  c.fillStyle = 'rgba(16,22,19,.78)'; c.fillRect(410, 185, 460, 98);
+  c.fillStyle = lr < 0.65 ? '#8bc34a' : (lr < 0.88 ? '#ffc107' : '#f44336'); c.fillRect(428, 200, 424 * lr, 18);
+  c.fillStyle = '#fff'; c.font = 'bold 17px sans-serif'; c.textAlign = 'left';
+  c.fillText(`Фрикцион: ${st.fric === 30 ? 'КЛИН' : st.fric} | Катушка: ${Math.round(st.rSpd)}`, 428, 242);
+  c.fillStyle = '#a4d65e'; c.fillText(`Дист: ${st.dist.toFixed(1)}м | Клипса: ${st.clip > 0 ? st.clip.toFixed(1)+'м' : 'Нет'} | Садок: ${save.net.length}`, 428, 268);
+  if (st.fricPop > 0) {
+    c.fillStyle = 'rgba(16,23,19,.88)'; c.beginPath(); c.arc(640, 95, 54, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#fff'; c.font = 'bold 28px sans-serif'; c.textAlign = 'center'; c.fillText(st.fric === 30 ? 'КЛИН' : st.fric, 640, 104);
+  } else if (st.toastT > 0) {
+    c.fillStyle = 'rgba(104,159,56,.94)'; c.fillRect(310, 20, 660, 44);
+    c.fillStyle = '#fff'; c.font = 'bold 19px sans-serif'; c.textAlign = 'center'; c.fillText(st.toast, 640, 49);
+  } else if (st.ph === 'chg') {
+    c.fillStyle = 'rgba(0,0,0,.78)'; c.fillRect(490, 135, 300, 34);
+    c.fillStyle = '#a4d65e'; c.fillRect(494, 139, 292 * st.chg, 26);
+  }
+  hud.tx.needsUpdate = true;
+}
+
+function showCatchCard(f) {
+  st.ph = 'card'; st.onArm = false; btns.length = 0;
+  const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  const hp = new THREE.Vector3(); camera.getWorldPosition(hp);
+  card.m.position.copy(hp).addScaledVector(fwd, 1.55); card.m.position.y = hp.y - 0.05; card.m.lookAt(hp); card.m.visible = true;
+  fish3D.visible = true; fish3D.position.copy(card.m.position).addScaledVector(fwd, -0.18); fish3D.lookAt(hp); fish3D.rotateY(Math.PI/2);
+  const sp = FISH_DB[f.fid], xp = Math.round(f.w * sp.xp);
+  save.xp += xp; save.silver = +(save.silver + f.w * sp.price).toFixed(2);
+  const c = card.cx; c.clearRect(0, 0, 1280, 768); c.fillStyle = 'rgba(18,25,22,.88)'; c.fillRect(0, 0, 1280, 768);
+  c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = 'bold 42px sans-serif'; c.fillText(`✅ ${sp.name} (${f.w.toFixed(3)} кг)`, 640, 80);
+  c.fillStyle = '#689f38'; c.fillRect(440, 660, 400, 65); c.fillStyle = '#fff'; c.font = 'bold 24px sans-serif'; c.fillText('В садок', 640, 700);
+  card.tx.needsUpdate = true;
+  btns.push({ m: card.m, u0: 440/1280, u1: 840/1280, v0: 1-725/768, v1: 1-660/768, fn: () => { save.net.push(f); card.m.visible = false; fish3D.visible = false; st.ph = 'idle'; btns.length = 0; persist(); } });
+}
+function toggleMenu(tab = null) {
+  if (st.ph === 'card') return;
+  st.menu = tab ? true : !st.menu; if (tab) st.tab = tab; menu.m.visible = st.menu;
+  if (!st.menu) { btns.length = 0; return; }
+  const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  const hp = new THREE.Vector3(); camera.getWorldPosition(hp);
+  menu.m.position.copy(hp).addScaledVector(fwd, 1.5); menu.m.position.y = hp.y - 0.05; menu.m.lookAt(hp);
+  drawMenu();
+}
+function addBtn(x, y, w, h, fn) { btns.push({ m: menu.m, u0: x/1400, u1: (x+w)/1400, v0: 1-(y+h)/860, v1: 1-y/860, fn }); }
+
+function drawMenu() {
+  btns.length = 0; const c = menu.cx; c.clearRect(0, 0, 1400, 860);
+  c.fillStyle = 'rgba(18,26,22,.96)'; c.fillRect(0, 0, 1400, 860);
+  [['rig','ОСНАСТКА И ЭХОЛОТ'],['loc','ВОДОЁМЫ'],['market','ПРОДАТЬ УЛОВ']].forEach(([id, lb], i) => {
+    const x = 30 + i * 260; c.fillStyle = st.tab === id ? '#689f38' : '#2c3b33'; c.fillRect(x, 24, 240, 52);
+    c.fillStyle = '#fff'; c.font = 'bold 18px sans-serif'; c.textAlign = 'center'; c.fillText(lb, x + 120, 56);
+    addBtn(x, 24, 240, 52, () => { st.tab = id; drawMenu(); });
+  });
+  c.fillStyle = '#b84235'; c.fillRect(1320, 24, 52, 52); c.fillStyle = '#fff'; c.fillText('✕', 1346, 56);
+  addBtn(1320, 24, 52, 52, () => toggleMenu());
+  c.textAlign = 'left';
+  if (st.tab === 'rig') {
+    TACKLE_DB.sonars.forEach((s, i) => {
+      const y = 110 + i * 48; c.fillStyle = save.activeSonar === s.id ? '#3d5932' : '#2a3630'; c.fillRect(35, y, 620, 40);
+      c.fillStyle = '#fff'; c.font = '18px sans-serif'; c.fillText(`📡 ${s.name}`, 48, y + 26);
+      addBtn(35, y, 620, 40, () => { save.activeSonar = s.id; resetTackle(); persist(); drawMenu(); });
+    });
+    TACKLE_DB.baits.forEach((b, i) => {
+      const y = 330 + i * 48; c.fillStyle = save.bait === b.id ? '#3d5932' : '#2a3630'; c.fillRect(35, y, 620, 40);
+      c.fillStyle = '#fff'; c.fillText(`🪱 ${b.name}`, 48, y + 26);
+      addBtn(35, y, 620, 40, () => { save.bait = b.id; persist(); drawMenu(); });
+    });
+    TACKLE_DB.leaderDiams.forEach((d, i) => {
+      const y = 110 + i * 48; c.fillStyle = save.lDiam === d.id ? '#3d5932' : '#2a3630'; c.fillRect(700, y, 660, 40);
+      c.fillStyle = '#fff'; c.fillText(`🧵 ${d.name}`, 715, y + 26);
+      addBtn(700, y, 660, 40, () => { save.lDiam = d.id; persist(); drawMenu(); });
+    });
+    TACKLE_DB.hooks.forEach((h, i) => {
+      const y = 330 + i * 48; c.fillStyle = save.hook === h.id ? '#3d5932' : '#2a3630'; c.fillRect(700, y, 660, 40);
+      c.fillStyle = '#fff'; c.fillText(`🪝 ${h.name}`, 715, y + 26);
+      addBtn(700, y, 660, 40, () => { save.hook = h.id; persist(); drawMenu(); });
+    });
+  } else if (st.tab === 'loc') {
+    Object.entries(LOCATIONS).forEach(([k, L], i) => {
+      const y = 120 + i * 120; c.fillStyle = save.loc === k ? '#3d5932' : '#2a3630'; c.fillRect(35, y, 1325, 95);
+      c.fillStyle = '#fff'; c.font = 'bold 24px sans-serif'; c.fillText(`📍 ${L.name}`, 60, y + 55);
+      addBtn(35, y, 1325, 95, () => { save.loc = k; applyLocationVisuals(k); toast(L.name); persist(); drawMenu(); });
+    });
+  } else if (st.tab === 'market') {
+    const sum = save.net.reduce((a, f) => a + f.w * FISH_DB[f.fid].price, 0);
+    c.fillStyle = '#689f38'; c.fillRect(35, 160, 500, 75); c.fillStyle = '#fff'; c.font = 'bold 24px sans-serif';
+    c.fillText(`💰 Продать всё (${sum.toFixed(1)} сер.)`, 60, 206);
+    addBtn(35, 160, 500, 75, () => { save.silver = +(save.silver + sum).toFixed(2); save.net = new Array(); toast('Рыба продана!'); persist(); drawMenu(); });
+  }
+  menu.tx.needsUpdate = true;
+}
+const ray = new THREE.Raycaster(), mat4 = new THREE.Matrix4();
+function hitRay(ctrl) {
+  mat4.identity().extractRotation(ctrl.matrixWorld); ray.ray.origin.setFromMatrixPosition(ctrl.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(mat4);
+  if (btns.length) {
+    const h = ray.intersectObjects(Array.from(new Set(btns.map(b => b.m))));
+    if (h.length && h[0].uv) {
+      const u = h[0].uv.x, v = h[0].uv.y;
+      for (const b of btns) if (b.m === h[0].object && u >= b.u0 && u <= b.u1 && v >= b.v0 && v <= b.v1) { sfx('click'); b.fn(); return true; }
+    }
+  }
+  return false;
+}
+
+function resetTackle() { st.ph = 'idle'; st.load = 0; st.rSpd = 0; st.dist = 0; st.onArm = false; cageMesh.visible = sonarBall.visible = fish3D.visible = false; midPivot.rotation.x = upperPivot.rotation.x = quiverPivot.rotation.x = 0; }
+function onRightDown() {
+  if (hitRay(ctrlR) || st.menu || st.ph === 'card') return;
+  if (st.ph === 'idle') { st.ph = 'chg'; st.chg = 0.15; }
+  else if (st.ph === 'bite') { st.ph = 'fight'; st.onArm = false; buildFish(st.fish.fid, st.fish.w); fish3D.visible = true; fish3D.position.copy(cageMesh.position); fish3D.position.y = -0.8; toast(`Подсечка! ${FISH_DB[st.fish.fid].name}`); }
+  else if (st.ph === 'cast') { resetTackle(); toast('Снасть вымотана'); }
+}
+function onRightUp() {
+  if (st.ph !== 'chg') return;
+  let d = 10 + st.chg * 45;
+  if (LOCATIONS[save.loc].hasOppositeBank && d > 29.5) d = 29.5;
+  if (st.clip > 0 && d > st.clip) d = st.clip;
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir); dir.y = 0; dir.normalize();
+  const targetPt = rig.position.clone().addScaledVector(dir, d), bed = getDetailedRiverBed(targetPt.x, targetPt.z, d, save.loc);
+  st.dist = d; st.ph = 'cast'; sfx('whoosh'); setTimeout(() => sfx('splash'), 220);
+  if (save.activeSonar !== 'none') { sonarBall.position.set(targetPt.x, 0.01, targetPt.z); sonarBall.visible = true; toast(`Эхолот на ${d.toFixed(1)} м — крутите катушку`); }
+  else { cageMesh.position.set(targetPt.x, -bed.depth + 0.03, targetPt.z); cageMesh.visible = true; st.biteT = 3.5 + Math.random() * 4.5; toast(`Заброс: ${d.toFixed(1)} м (${bed.groundType})`); }
+}
+function onLeftDown() { if (!hitRay(ctrlL) && (st.ph === 'cast' || st.ph === 'bite')) { st.onArm = !st.onArm; toast(st.onArm ? 'Фидер на стойке' : 'Фидер в руке'); } }
+function spawnFish() {
+  const L = LOCATIONS[save.loc], pool = L.fish.filter(id => FISH_DB[id].baits.includes(save.bait));
+  const list = pool.length ? pool : L.fish, fid = list[Math.floor(Math.random() * list.length)], sp = FISH_DB[fid];
+  const w = +(sp.minW + Math.pow(Math.random(), 2.0) * (sp.maxW - sp.minW)).toFixed(3);
+  return { fid, w, stam: 100, pull: w * 0.9 };
+}
+const clock = new THREE.Clock(), tipW = new THREE.Vector3(), rw = new THREE.Vector3(), netW = new THREE.Vector3(), tmpCol = new THREE.Color();
+let cd = 0, stkTrack = false, stkAng = 0, stkAcc = 0;
+
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), el = clock.getElapsedTime();
+  if (st.toastT > 0) st.toastT -= dt; if (cd > 0) cd -= dt; if (st.fricPop > 0) st.fricPop -= dt;
+  clockState.min = (clockState.min + dt * 0.1) % 1440;
+  const tm = Math.floor(clockState.min);
+  wctx.fillStyle = '#161b1e'; wctx.fillRect(0, 0, 256, 256); wctx.fillStyle = '#fff'; wctx.font = 'bold 54px monospace'; wctx.textAlign = 'center';
+  wctx.fillText(`${String(Math.floor(tm/60)).padStart(2,'0')}:${String(tm%60).padStart(2,'0')}`, 128, 145); watchTex.needsUpdate = true;
+
+  const ses = renderer.xr.getSession();
+  if (ses) for (const s of ses.inputSources) if (s.gamepad) {
+    const gp = s.gamepad;
+    if (gp.buttons.at(5) && gp.buttons.at(5).pressed && cd <= 0) { cd = 0.4; toggleMenu(); }
+    if (s.handedness === 'right') {
+      if (gp.buttons.at(3) && gp.buttons.at(3).pressed && cd <= 0 && st.dist > 2) { cd = 0.45; st.clip = st.clip > 0 ? 0 : st.dist; sfx('bail_snap'); toast(st.clip > 0 ? `Клипса: ${st.clip.toFixed(1)} м` : 'Клипса снята'); }
+      const ax = gp.axes.at(2) || 0, ay = gp.axes.at(3) || 0;
+      if (Math.hypot(ax, ay) > 0.55) {
+        const ang = Math.atan2(ay, ax);
+        if (stkTrack) {
+          let da = ang - stkAng; if (da > Math.PI) da -= Math.PI*2; if (da < -Math.PI) da += Math.PI*2;
+          stkAcc += da;
+          if (Math.abs(stkAcc) >= 0.36) { const steps = Math.trunc(stkAcc / 0.36); stkAcc -= steps * 0.36; st.fric = THREE.MathUtils.clamp(st.fric + steps, 1, 30); st.fricPop = 2.0; sfx('click'); }
+        }
+        stkAng = ang; stkTrack = true;
+      } else { stkTrack = false; stkAcc = 0; }
+    } else if (s.handedness === 'left' && gp.buttons.at(3) && gp.buttons.at(3).pressed && cd <= 0) {
+      cd = 0.45; netGroup.visible = !netGroup.visible; sfx('click'); toast(netGroup.visible ? 'Подсачек в левой руке' : 'Подсачек убран');
+    }
+  }
+
+  if (st.onArm) { rodGrp.parent !== scene && scene.attach(rodGrp); rodGrp.position.lerp(new THREE.Vector3(feederArm.position.x, feederArm.position.y + 0.96, feederArm.position.z + 0.25), 0.2); rodGrp.rotation.set(0.28, 0, 0); }
+  else if (rodGrp.parent !== ctrlR) { ctrlR.attach(rodGrp); rodGrp.position.set(0, 0, 0); rodGrp.rotation.set(0, 0, 0); }
+
+  reelGrp.getWorldPosition(rw); const lrPos = rig.worldToLocal(rw.clone());
+  if (inp.lGrip && !netGroup.visible && ctrlL.position.distanceTo(lrPos) < 0.28 && !st.onArm) {
+    const ang = Math.atan2(ctrlL.position.y - lrPos.y, ctrlL.position.z - lrPos.z);
+    if (st.reel) { let da = ang - st.pAng; if (da > Math.PI) da -= Math.PI*2; if (da < -Math.PI) da += Math.PI*2; st.rSpd = THREE.MathUtils.lerp(st.rSpd, THREE.MathUtils.clamp((Math.abs(da)/dt)*4.5, 0, 50), 0.25); rHandle.rotation.x += da; rotorPivot.rotation.z += da * 4.9; }
+    st.pAng = ang; st.reel = true;
+  } else { st.reel = false; st.rSpd = THREE.MathUtils.lerp(st.rSpd, 0, 0.15); }
+
+  tripodGroup.visible = save.activeSonar !== 'none';
+  if (tripodGroup.visible) {
+    if (st.ph === 'cast' && st.rSpd > 1.5) {
+      st.scanAcc += (st.rSpd / 50) * 2.4 * dt;
+      if (st.scanAcc >= 0.6) { st.scanAcc = 0; const bed = getDetailedRiverBed(sonarBall.position.x, sonarBall.position.z, st.dist, save.loc); sonarScan.shift(); sonarScan.push({ depth: bed.depth, hardness: bed.hardness, fish: Math.random() < 0.25 ? 0.5 : null }); }
+    }
+    pctx.fillStyle = '#05141c'; pctx.fillRect(0, 0, 512, 288);
+    sonarScan.forEach((pt, i) => { const x = i * (512 / 72), by = Math.min(280, (pt.depth / 10.5) * 265 + 18); pctx.fillStyle = pt.hardness > 0.75 ? '#ffd54f' : '#29b6f6'; pctx.fillRect(x, by, 8, 288 - by); });
+    const cur = sonarScan.at(-1); pctx.fillStyle = '#fff'; pctx.font = 'bold 28px monospace'; pctx.textAlign = 'left'; pctx.fillText(`${cur.depth.toFixed(1)} м | ${st.dist.toFixed(1)} м`, 12, 36);
+    phoneTex.needsUpdate = true;
+  }
+
+  const setRodBend = (r, b = 0) => { midPivot.rotation.x = -r * 0.14; upperPivot.rotation.x = -r * 0.28; quiverPivot.rotation.x = -r * 0.58 + b; };
+  if (st.ph === 'chg') st.chg = Math.min(1, st.chg + dt * 0.85);
+  else if (st.ph === 'cast') {
+    setRodBend(0.15); const activeObj = save.activeSonar !== 'none' ? sonarBall : cageMesh;
+    if (st.rSpd > 1 && !st.onArm) { const pull = (st.rSpd / 50) * 2.4 * dt; st.dist = Math.max(2, st.dist - pull); const dp = new THREE.Vector3().subVectors(rig.position, activeObj.position).setY(0).normalize(); activeObj.position.addScaledVector(dp, pull); if (st.dist <= 2.5) resetTackle(); }
+    if (save.activeSonar === 'none') { st.biteT -= dt; if (st.biteT <= 0) { st.ph = 'bite'; st.fish = spawnFish(); st.biteT = 6.5; sfx('bell'); toast('ПОКЛЁВКА! Подсекайте!'); } }
+  } else if (st.ph === 'bite') { setRodBend(0.15, -Math.abs(Math.sin(el * 14)) * 0.35); st.biteT -= dt; if (st.biteT <= 0) { st.ph = 'cast'; st.biteT = 5; } }
+  else if (st.ph === 'fight' && st.fish) {
+    const f = st.fish, maxKg = getWeakestLinkKg(), pull = f.pull * (Math.sin(el * 3) > 0.4 ? 1.4 : 0.7), lim = st.fric === 30 ? Infinity : (st.fric / 29) * maxKg, tot = pull + st.rSpd * 0.045;
+    setRodBend(Math.min(1.1, tot / maxKg));
+    if (tot > lim) { st.load = lim; st.dist += (tot - lim) * 0.5 * dt; } else { st.load = tot; if (st.rSpd > 2) st.dist = Math.max(1.2, st.dist - (st.rSpd / 50) * 2.5 * dt); }
+    if (st.load > maxKg) { toast('ОБРЫВ ПОВОДКА!'); resetTackle(); }
+    else if (st.dist <= 2.3) { cageMesh.visible = false; st.load = 0; showCatchCard(f); }
+    else {
+      const dp = new THREE.Vector3().subVectors(rig.position, fish3D.position).setY(0).normalize(), tp = rig.position.clone().addScaledVector(dp, -st.dist); tp.y = st.dist < 6 ? -0.25 : -1.2;
+      fish3D.position.lerp(tp, 0.14); fish3D.lookAt(rig.position.x, tp.y, rig.position.z); fish3D.rotateY(Math.PI/2); cageMesh.position.copy(fish3D.position);
+      if (netGroup.visible && st.dist <= 3.4) { netRim.getWorldPosition(netW); if (netW.distanceTo(fish3D.position) < 0.65) { netGroup.visible = false; cageMesh.visible = false; st.load = 0; showCatchCard(f); } }
+    }
+  }
+
+  const endObj = save.activeSonar !== 'none' ? sonarBall : cageMesh;
+  if (endObj.visible) {
+    lineMesh.visible = true; tipW.set(0, 0, -0.64); quiverPivot.localToWorld(tipW);
+    for (let i = 0; i < 24; i++) {
+      const t = i / 23;
+      linePos.set([THREE.MathUtils.lerp(tipW.x, endObj.position.x, t), THREE.MathUtils.lerp(tipW.y, endObj.position.y, t) - Math.sin(t * Math.PI) * 0.15, THREE.MathUtils.lerp(tipW.z, endObj.position.z, t)], i * 3);
+      tmpCol.setHex(LINE_COLS.at(Math.floor((t * st.dist) / 10) % LINE_COLS.length));
+      lineCol.set([tmpCol.r, tmpCol.g, tmpCol.b], i * 3);
+    }
+    lineGeo.attributes.position.needsUpdate = true; lineGeo.attributes.color.needsUpdate = true;
+  } else lineMesh.visible = false;
+
+  if (Math.floor(el * 60) % 3 === 0) drawHUD();
+  renderer.render(scene, camera);
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
