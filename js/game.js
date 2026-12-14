@@ -89,7 +89,6 @@ class FeederVRGame {
     const leftGp = this.rig.inputState.left.gamepad;
 
     if (rightGp && rightGp.buttons) {
-      // Кнопка A (правый): Фидер -> Маркерный груз -> Эхолот-поплавок
       if (rightGp.buttons[4]?.pressed && !this._btnALock) {
         this._btnALock = true;
         const modes = ['feeder', 'marker', 'sonar'];
@@ -100,10 +99,9 @@ class FeederVRGame {
         this._btnALock = false;
       }
 
-      // Кнопка B (правый): заклипсовать текущую дистанцию
       if (rightGp.buttons[5]?.pressed && !this._btnBLock) {
         this._btnBLock = true;
-        const currentDist = Math.max(8, Math.round(-this.physics.rigPos.z));
+        const currentDist = Math.max(8, Math.round(Math.hypot(this.physics.rigPos.x, -this.physics.rigPos.z)));
         this.physics.setClip(currentDist);
       } else if (!rightGp.buttons[5]?.pressed) {
         this._btnBLock = false;
@@ -111,7 +109,6 @@ class FeederVRGame {
     }
 
     if (leftGp && leftGp.buttons) {
-      // Кнопка X (левый): переключить экран смартфона (Эхолот <-> Магазин)
       if (leftGp.buttons[4]?.pressed && !this._btnXLock) {
         this._btnXLock = true;
         this.sonar.screenMode = this.sonar.screenMode === 'sonar' ? 'shop' : 'sonar';
@@ -120,7 +117,6 @@ class FeederVRGame {
         this._btnXLock = false;
       }
 
-      // Кнопка Y (левый): купить товар в магазине или сменить погоду
       if (leftGp.buttons[5]?.pressed && !this._btnYLock) {
         this._btnYLock = true;
         if (this.sonar.screenMode === 'shop') {
@@ -134,7 +130,6 @@ class FeederVRGame {
         this._btnYLock = false;
       }
 
-      // Левый стик вверх/вниз — листать товары в магазине
       if (this.sonar.screenMode === 'shop' && leftGp.axes && leftGp.axes.length >= 4) {
         const yAxis = leftGp.axes[3];
         if (Math.abs(yAxis) > 0.7 && !this._stickLock) {
@@ -182,7 +177,8 @@ class FeederVRGame {
       this.rod.root.rotateX(-Math.PI / 2.2);
       this.rod.root.translateY(-0.52);
 
-      this.physics.fillFeederFromBucket(this.camp.bucketPos);
+      // Забивка кормушки прикормкой или камушками при поднесении к ведру/столику
+      this.physics.checkStationInteractions(this.camp);
     } else {
       this.rodInHand = false;
       this.rod.root.position.set(0.34, 0.56, -0.18);
@@ -224,7 +220,7 @@ class FeederVRGame {
     });
 
     this.physics.state.rigPos = this.physics.rigPos;
-    this.sonar.update(dt, this.physics.state, this.economy, SHOP_CATALOG, this.selectedShopIndex);
+    this.sonar.update(dt, this.physics.state, this.economy, SHOP_CATALOG, this.selectedShopIndex, this.fishSim);
 
     this.renderer.render(this.scene, this.camera);
   }
