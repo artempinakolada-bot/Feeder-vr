@@ -21,14 +21,17 @@
 window.onerror = (m, s, l) => {
   document.getElementById('overlay').innerHTML += `<div style="margin-top:15px;padding:10px;background:#b71c1c;border-radius:6px;font-family:monospace;">Ошибка (строка ${l}): ${m}</div>`;
 };
-const lib = document.createElement('script');
-lib.src = 'https://' + 'cdnjs.' + 'https://cloudflare.com';
-lib.onload = () => {
-  const game = document.createElement('script');
-  game.src = './game.js';
-  document.body.appendChild(game);
+const s1 = document.createElement('script');
+s1.src = ['https:/', 'cdn.jsdelivr.net', 'npm', 'three@0.158.0', 'build', 'three.min.js'].join('/');
+s1.onload = () => {
+  const s2 = document.createElement('script');
+  s2.src = './game.js';
+  document.body.appendChild(s2);
 };
-document.head.appendChild(lib);
+s1.onerror = () => {
+  document.getElementById('overlay').innerHTML += `<div style="margin-top:15px;padding:10px;background:#b71c1c;">Не удалось загрузить 3D-движок. Проверьте интернет.</div>`;
+};
+document.head.appendChild(s1);
 </script>
 </body>
 </html>
