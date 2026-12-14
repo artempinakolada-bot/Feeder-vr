@@ -64,7 +64,7 @@ export const SHOP_CATALOG = [
   }
 ];
 
-export const FISH_SPECIES_RR4 = [
+ export const FISH_SPECIES_RR4 = [
   {
     id: 'bream',
     name: 'Лещ',
@@ -72,9 +72,9 @@ export const FISH_SPECIES_RR4 = [
     trophyWeight: 4.5,
     maxWeight: 6.2,
     preferredBottom: ['shell', 'stones'],
-    preferredHooks:,
+    preferredHooks: new Array(12, 16, 6),
     preferredBait: 'bream_black',
-    biteStyle: 'dropback', // Классический отстрел и подъём квивертипа
+    biteStyle: 'dropback',
     color: 0x8b7e66,
     bodyScale: [1.0, 1.45, 0.45]
   },
@@ -85,9 +85,9 @@ export const FISH_SPECIES_RR4 = [
     trophyWeight: 0.8,
     maxWeight: 1.4,
     preferredBottom: ['sand', 'shell'],
-    preferredHooks:,
+    preferredHooks: new Array(16, 12),
     preferredBait: 'roach_cloud',
-    biteStyle: 'tremor', // Резкая дробная дрожь вершинки
+    biteStyle: 'tremor',
     color: 0x9aa6b2,
     bodyScale: [1.0, 1.0, 0.55]
   },
@@ -98,9 +98,9 @@ export const FISH_SPECIES_RR4 = [
     trophyWeight: 15.0,
     maxWeight: 26.0,
     preferredBottom: ['silt', 'shell'],
-    preferredHooks:,
+    preferredHooks: new Array(6, 12),
     preferredBait: 'bream_black',
-    biteStyle: 'slam', // Мощная потяжка «отдай фидер»
+    biteStyle: 'slam',
     color: 0x7c6334,
     bodyScale: [1.15, 1.15, 0.7]
   },
@@ -111,7 +111,7 @@ export const FISH_SPECIES_RR4 = [
     trophyWeight: 1.8,
     maxWeight: 3.1,
     preferredBottom: ['silt', 'sand'],
-    preferredHooks:,
+    preferredHooks: new Array(12, 16),
     preferredBait: 'roach_cloud',
     biteStyle: 'lift',
     color: 0xb58938,
