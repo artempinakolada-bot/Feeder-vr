@@ -58,22 +58,21 @@
     }
   </style>
   <script>
+    const cdnBase = 'https:' + 'https://jsdelivr.net';
+    const im = document.createElement('script');
+    im.type = 'importmap';
+    im.textContent = JSON.stringify({
+      imports: {
+        'three': cdnBase + '/build/three.module.js',
+        'three/addons/': cdnBase + '/examples/jsm/'
+      }
+    });
+    document.head.appendChild(im);
+
     window.addEventListener('error', (e) => {
       const el = document.getElementById('debug-log');
       if (el) el.textContent += '\nОшибка: ' + e.message + ' (' + e.filename + ':' + e.lineno + ')';
     });
-    window.addEventListener('unhandledrejection', (e) => {
-      const el = document.getElementById('debug-log');
-      if (el) el.textContent += '\nОшибка модуля: ' + e.reason;
-    });
-  </script>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com",
-        "three/addons/": "https://unpkg.com"
-      }
-    }
   </script>
 </head>
 <body>
@@ -86,6 +85,11 @@
     <div id="debug-log"></div>
   </div>
 
-  <script type="module" src="./js/game.js?v=3"></script>
+  <script type="module">
+    import('./js/game.js?v=4').catch((err) => {
+      const el = document.getElementById('debug-log');
+      if (el) el.textContent += '\nОшибка запуска: ' + err.message;
+    });
+  </script>
 </body>
 </html>
