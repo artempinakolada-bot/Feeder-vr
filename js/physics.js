@@ -99,10 +99,17 @@ export class TacklePhysics {
     this.rig.pulseHaptic('right', 0.25, 30);
   }
 
-  setClip(dist) {
-    this.state.clipDistance = THREE.MathUtils.clamp(dist, 5, 110);
-    this.rig.pulseHaptic('right', 0.25, 25);
-  }
+setClip(dist) {
+    if (this.state.clipDistance !== null) {
+      // Если клипса уже стоит — снимаем её!
+      this.state.clipDistance = null;
+      this.rig.pulseHaptic('right', 0.15, 20);
+    } else {
+      // Если клипсы нет — ставим на текущую дистанцию
+      this.state.clipDistance = THREE.MathUtils.clamp(dist, 5, 110);
+      this.rig.pulseHaptic('right', 0.35, 35);
+    }
+}
 
   _recalcWeight() {
     if (this.state.mode === 'sonar') {
