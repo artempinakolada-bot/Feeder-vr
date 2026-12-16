@@ -137,7 +137,8 @@ export class SonarDisplay {
     ctx.fillStyle = '#9fb0c0';
     ctx.font = '22px sans-serif';
     ctx.fillText(`Режим (A): ${modeNames[physicsState.mode]} | ${feederType}`, 20, 810);
-    ctx.fillText(`Грунт: ${last ? groundNames[last.bottomType] : '—'} | Клипса (B): ${physicsState.clipDistance.toFixed(0)} м`, 20, 850);
+    const clipText = physicsState.clipDistance !== null ? `${physicsState.clipDistance.toFixed(0)} м` : 'СНЯТА';
+    ctx.fillText(`Грунт: ${last ? groundNames[last.bottomType] : '—'} | Клипса (B): ${clipText}`, 20, 850);
     ctx.fillText(`Дужка: ${physicsState.bailOpen ? 'ОТКРЫТА' : 'ЗАКРЫТА'} | Влага: ${Math.round(this.world.env.wetness * 100)}%`, 20, 890);
     ctx.fillStyle = '#6e8399';
     ctx.font = '19px sans-serif';
