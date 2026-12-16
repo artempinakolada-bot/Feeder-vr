@@ -1,29 +1,90 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 
+export const LOCATIONS = [
+  {
+    id: 'pond',
+    name: 'Карасёвый пруд',
+    desc: 'Стоячая вода, ил и песок, глубина до 3.5 м. Карась, карп, плотва.',
+    waterColor: 0x1b3d32,
+    farShoreRadius: 95,
+    farShoreColor: 0x26381c,
+    currentSpeed: 0.0,
+    skyTurbidity: 6
+  },
+  {
+    id: 'toshnya',
+    name: 'Река Тошня',
+    desc: 'Живое течение, глинистые бровки, ракушка на 17 м и яма 5.5 м. Лещ, плотва.',
+    waterColor: 0x1a3833,
+    farShoreRadius: 125,
+    farShoreColor: 0x23331a,
+    currentSpeed: 0.55,
+    skyTurbidity: 4.5
+  },
+  {
+    id: 'river',
+    name: 'Река Волхов (Бровка)',
+    desc: 'Умеренное течение, ракушечник на 21 м и русло 6 м. Лещ, густера, плотва.',
+    waterColor: 0x14333b,
+    farShoreRadius: 190,
+    farShoreColor: 0x1f2e20,
+    currentSpeed: 0.45,
+    skyTurbidity: 4
+  },
+  {
+    id: 'lake',
+    name: 'Озеро Ладожское (Свал)',
+    desc: 'Каменистая гряда на 32 м, глубина до 9 м. Трофейный лещ и крупный карп.',
+    waterColor: 0x102936,
+    farShoreRadius: 340,
+    farShoreColor: 0x1a2624,
+    currentSpeed: 0.15,
+    skyTurbidity: 3
+  }
+];
+
 export class FishingWorld {
   constructor(scene, renderer) {
     this.scene = scene;
     this.renderer = renderer;
 
+    this.currentLocationIndex = 1; // По умолчанию Река Тошня
     this.env = {
-      timeOfDay: 6.5,        // 0..24 часа (6.5 = раннее утро)
-      timeSpeed: 1 / 60,     // 1 игровая минута за 1 реальную секунду
-      weather: 'clear',      // 'clear' | 'cloudy' | 'rain'
-      rainIntensity: 0.0,    // 0..1
-      windSpeed: 2.2,        // м/с
-      windDirection: new THREE.Vector2(0.8, 0.6).normalize(),
-      wetness: 0.0           // 0..1 уровень промокания персонажа и снастей
+      timeOfDay: 6.5,
+      timeSpeed: 1 / 60,
+      weather: 'clear',
+      rainIntensity: 0.0,
+      windSpeed: 2.0,
+      windDirection: new THREE.Vector2(0.7, 0.7).normalize(),
+      wetness: 0.0
     };
 
     this.wettableMaterials = [];
     this.reeds = [];
+    this.ripples = [];
+    this.baitClouds = [];
     this.rainSystem = null;
 
     this._initSkyAndLighting();
     this._initWater();
     this._initShoreAndVegetation();
     this._initRainParticles();
+  }
+
+  get currentLocation() {
+    return LOCATIONS[this.currentLocationIndex];
+  }
+
+  setLocation(index) {
+    this.currentLocationIndex = (index + LOCATIONS.length) % LOCATIONS.length;
+    const loc = this.currentLocation;
+    this.waterMat.color.setHex(loc.waterColor);
+    if (this.farShore) {
+      const scale = loc.farShoreRadius / 190;
+      this.farShore.scale.set(scale, 1, scale);
+      this.farShore.material.color.setHex(loc.farShoreColor);
+    }
   }
 
   registerWettableMaterial(material, dryRoughness, wetRoughness, darkenFactor = 0.72) {
@@ -34,6 +95,45 @@ export class FishingWorld {
       dryColor: material.color.clone(),
       darkenFactor
     });
+  }
+
+  spawnWaterRipple(x, z, maxRadius = 1.4) {
+    const ringGeo = new THREE.RingGeometry(0.05, 0.09, 28);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xdbeeff,
+      transparent: true,
+      opacity: 0.75,
+      side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(ringGeo, ringMat);
+    mesh.position.set(x, 0.02, z);
+    this.scene.add(mesh);
+    this.ripples.push({ mesh, age: 0, maxAge: 1.8, maxRadius });
+  }
+
+  spawnBaitCloud(x, y, z, amount = 1.0) {
+    const count = Math.round(45 * amount);
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = x + (Math.random() - 0.5) * 0.9;
+      positions[i * 3 + 1] = y + Math.random() * 0.35;
+      positions[i * 3 + 2] = z + (Math.random() - 0.5) * 0.9;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+    const mat = new THREE.PointsMaterial({
+      color: 0x8c6d46,
+      size: 0.08,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false
+    });
+
+    const points = new THREE.Points(geo, mat);
+    this.scene.add(points);
+    this.baitClouds.push({ points, age: 0, maxAge: 45 + amount * 25 });
   }
 
   _initSkyAndLighting() {
@@ -57,22 +157,25 @@ export class FishingWorld {
     this.hemiLight = new THREE.HemisphereLight(0x9ec5e8, 0x3b4a2e, 0.8);
     this.scene.add(this.hemiLight);
 
-    this.scene.fog = new THREE.FogExp2(0x9db4c7, 0.0045);
-  }
+    this.headlamp = new THREE.SpotLight(0xfff5e0, 0, 28, Math.PI / 4, 0.5, 1.2);
+    this.headlamp.position.set(0, 1.25, 0.05);
+    this.headlamp.target.position.set(0, 0.4, -6);
+    this.scene.add(this.headlamp, this.headlamp.target);
 
+    this.scene.fog = new THREE.FogExp2(0x9db4c7, 0.0038);
+  }
   _initWater() {
-    const waterGeo = new THREE.PlaneGeometry(400, 400, 128, 128);
+    const waterGeo = new THREE.PlaneGeometry(600, 600, 128, 128);
     waterGeo.rotateX(-Math.PI / 2);
 
     this.waterMat = new THREE.MeshStandardMaterial({
-      color: 0x16383a,
+      color: this.currentLocation.waterColor,
       roughness: 0.14,
-      metalness: 0.65,
-      flatShading: false
+      metalness: 0.65
     });
 
     this.waterMesh = new THREE.Mesh(waterGeo, this.waterMat);
-    this.waterMesh.position.set(0, 0, -180);
+    this.waterMesh.position.set(0, 0, -260);
     this.waterMesh.receiveShadow = true;
     this.scene.add(this.waterMesh);
 
@@ -102,15 +205,15 @@ export class FishingWorld {
     shoreMesh.receiveShadow = true;
     this.scene.add(shoreMesh);
 
-    const farShoreGeo = new THREE.CylinderGeometry(220, 230, 18, 64, 1, true);
+    const farShoreGeo = new THREE.CylinderGeometry(190, 200, 16, 64, 1, true);
     const farShoreMat = new THREE.MeshStandardMaterial({
-      color: 0x24331d,
+      color: this.currentLocation.farShoreColor,
       roughness: 0.95,
       side: THREE.BackSide
     });
-    const farShore = new THREE.Mesh(farShoreGeo, farShoreMat);
-    farShore.position.set(0, 6, -40);
-    this.scene.add(farShore);
+    this.farShore = new THREE.Mesh(farShoreGeo, farShoreMat);
+    this.farShore.position.set(0, 5.5, -20);
+    this.scene.add(this.farShore);
 
     const reedGeo = new THREE.CylinderGeometry(0.008, 0.018, 1.9, 5);
     reedGeo.translate(0, 0.95, 0);
@@ -153,12 +256,32 @@ export class FishingWorld {
   }
 
   getBottomInfo(x, dist) {
-    let depth = 1.2;
-    let bottomType = 'sand'; // 'silt' | 'sand' | 'shell' | 'stones'
-    let hardness = 0.5;
-
-    const lateralVar = Math.sin(x * 0.18) * 1.8;
+    const locId = this.currentLocation.id;
+    const lateralVar = Math.sin(x * 0.18) * 1.5;
     const d = dist + lateralVar;
+
+    if (locId === 'pond') {
+      if (d < 10) return { depth: Number((0.7 + d * 0.12).toFixed(2)), bottomType: 'sand', hardness: 0.45 };
+      if (d < 26) return { depth: Number((1.9 + Math.sin(d * 0.25) * 0.3).toFixed(2)), bottomType: 'silt', hardness: 0.15 };
+      return { depth: 3.2, bottomType: 'silt', hardness: 0.12 };
+    }
+
+    if (locId === 'toshnya') {
+      if (d < 9) return { depth: Number((0.9 + d * 0.16).toFixed(2)), bottomType: 'sand', hardness: 0.48 };
+      if (d >= 15 && d <= 19.5) return { depth: Number((2.3 + ((d - 15) / 4.5) * 1.8).toFixed(2)), bottomType: 'shell', hardness: 0.86 };
+      if (d < 32) return { depth: Number((4.1 + Math.sin(d * 0.35) * 0.4).toFixed(2)), bottomType: 'silt', hardness: 0.18 };
+      return { depth: 5.5, bottomType: 'stones', hardness: 0.92 };
+    }
+
+    if (locId === 'lake') {
+      if (d < 15) return { depth: Number((1.2 + d * 0.18).toFixed(2)), bottomType: 'sand', hardness: 0.5 };
+      if (d >= 29 && d <= 36) return { depth: Number((3.9 + ((d - 29) / 7) * 3.2).toFixed(2)), bottomType: 'stones', hardness: 0.95 };
+      return { depth: Number(Math.min(9.5, 4.5 + d * 0.08).toFixed(2)), bottomType: 'shell', hardness: 0.78 };
+    }
+
+    let depth = 1.2;
+    let bottomType = 'sand';
+    let hardness = 0.5;
 
     if (d < 12) {
       depth = 0.8 + (d / 12) * 1.4;
@@ -168,27 +291,26 @@ export class FishingWorld {
       depth = 2.2 + ((d - 12) / 6) * 0.8;
       bottomType = 'silt';
       hardness = 0.15;
-    } else if (d >= 18 && d <= 22.5) {
-      depth = 3.0 + ((d - 18) / 4.5) * 1.8;
+    } else if (d >= 18 && d <= 23.0) {
+      depth = 3.0 + ((d - 18) / 5.0) * 1.9;
       bottomType = 'shell';
-      hardness = 0.85;
+      hardness = 0.88;
     } else if (d < 41) {
-      depth = 4.8 + Math.sin(d * 0.3) * 0.25;
+      depth = 4.9 + Math.sin(d * 0.3) * 0.25;
       bottomType = 'silt';
       hardness = 0.12;
     } else if (d >= 41 && d <= 46.5) {
-      depth = 4.8 + ((d - 41) / 5.5) * 2.4;
+      depth = 4.9 + ((d - 41) / 5.5) * 2.4;
       bottomType = 'stones';
       hardness = 0.95;
     } else {
-      depth = 7.2 + Math.min(2.5, (d - 46.5) * 0.12);
+      depth = 7.3 + Math.min(2.5, (d - 46.5) * 0.12);
       bottomType = 'silt';
       hardness = 0.2;
     }
 
     return { depth: Number(depth.toFixed(2)), bottomType, hardness };
   }
-
   setWeather(weatherType) {
     this.env.weather = weatherType;
     if (weatherType === 'clear') {
@@ -214,7 +336,7 @@ export class FishingWorld {
 
     const uniforms = this.sky.material.uniforms;
     uniforms['sunPosition'].value.copy(this.sun);
-    uniforms['turbidity'].value = this.env.weather === 'clear' ? 4 : 14;
+    uniforms['turbidity'].value = this.env.weather === 'clear' ? this.currentLocation.skyTurbidity : 14;
     uniforms['rayleigh'].value = this.env.weather === 'clear' ? 2.2 : 0.6;
 
     this.sunLight.position.copy(this.sun).multiplyScalar(40);
@@ -223,6 +345,45 @@ export class FishingWorld {
 
     this.sunLight.intensity = 2.4 * dayFactor * weatherDim;
     this.hemiLight.intensity = (0.25 + 0.65 * dayFactor) * weatherDim;
+
+    const isNight = elevation < 0.05;
+    this.headlamp.intensity = isNight ? 2.8 : 0;
+
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const r = this.ripples[i];
+      r.age += dt;
+      if (r.age >= r.maxAge) {
+        this.scene.remove(r.mesh);
+        r.mesh.geometry.dispose();
+        r.mesh.material.dispose();
+        this.ripples.splice(i, 1);
+      } else {
+        const p = r.age / r.maxAge;
+        const scale = 1 + p * r.maxRadius * 12;
+        r.mesh.scale.set(scale, scale, 1);
+        r.mesh.material.opacity = (1 - p) * 0.7;
+      }
+    }
+
+    const current = this.currentLocation.currentSpeed;
+    for (let i = this.baitClouds.length - 1; i >= 0; i--) {
+      const c = this.baitClouds[i];
+      c.age += dt;
+      if (c.age >= c.maxAge) {
+        this.scene.remove(c.points);
+        c.points.geometry.dispose();
+        c.points.material.dispose();
+        this.baitClouds.splice(i, 1);
+      } else {
+        const posAttr = c.points.geometry.attributes.position;
+        for (let k = 0; k < posAttr.count; k++) {
+          posAttr.setX(k, posAttr.getX(k) + current * dt * 0.15 + (Math.random() - 0.5) * 0.01);
+          posAttr.setY(k, posAttr.getY(k) + Math.sin(elapsedTime * 2 + k) * 0.002);
+        }
+        posAttr.needsUpdate = true;
+        c.points.material.opacity = (1 - c.age / c.maxAge) * 0.55;
+      }
+    }
 
     const pos = this.waterMesh.geometry.attributes.position;
     const waveAmp = 0.015 + this.env.windSpeed * 0.012;
