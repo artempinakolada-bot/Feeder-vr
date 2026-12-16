@@ -295,7 +295,7 @@ setClip(dist) {
       const distFromShore = Math.hypot(this.rigPos.x, Math.max(0, -this.rigPos.z));
       this.state.lineOut = distFromShore;
 
-      if (this.state.lineOut >= this.state.clipDistance) {
+if (this.state.clipDistance !== null && this.state.lineOut >= this.state.clipDistance) {
         this.rigVel.x *= 0.04;
         this.rigVel.z *= 0.04;
         this.rig.pulseHaptic(rodHandSide, 0.85, 90);
