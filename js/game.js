@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
-import { FishingWorld } from './world.js';
+import { FishingWorld, LOCATIONS } from './world.js';
 import { SoundEngine } from './audio.js';
 import { TackleAndCampBuilder } from './models.js';
 import { PlayerRig } from './body.js';
@@ -66,6 +66,7 @@ class FeederVRGame {
       ownedIds: ['hook_12', 'bait_bream', 'sonar_mayak', 'rod_dralka']
     };
     this.selectedShopIndex = 0;
+    this.selectedLocIndex = 1;
     this.rodInHand = false;
 
     this.renderer.xr.addEventListener('sessionstart', () => {
@@ -106,12 +107,20 @@ class FeederVRGame {
       } else if (!rightGp.buttons[5]?.pressed) {
         this._btnBLock = false;
       }
+
+      if (rightGp.buttons[3]?.pressed && !this._rStickBtnLock) {
+        this._rStickBtnLock = true;
+        this.physics.toggleBigFeeder();
+      } else if (!rightGp.buttons[3]?.pressed) {
+        this._rStickBtnLock = false;
+      }
     }
 
     if (leftGp && leftGp.buttons) {
       if (leftGp.buttons[4]?.pressed && !this._btnXLock) {
         this._btnXLock = true;
-        this.sonar.screenMode = this.sonar.screenMode === 'sonar' ? 'shop' : 'sonar';
+        const screens = ['sonar', 'shop', 'locations'];
+        this.sonar.screenMode = screens[(screens.indexOf(this.sonar.screenMode) + 1) % screens.length];
         this.rig.pulseHaptic('left', 0.25, 25);
       } else if (!leftGp.buttons[4]?.pressed) {
         this._btnXLock = false;
@@ -121,6 +130,11 @@ class FeederVRGame {
         this._btnYLock = true;
         if (this.sonar.screenMode === 'shop') {
           this._buySelectedItem();
+        } else if (this.sonar.screenMode === 'locations') {
+          this.world.setLocation(this.selectedLocIndex);
+          this.sonar.history = [];
+          this.fishSim.feedSpots = [];
+          this.rig.pulseHaptic('both', 0.4, 50);
         } else {
           const weathers = ['clear', 'cloudy', 'rain'];
           const nextW = weathers[(weathers.indexOf(this.world.env.weather) + 1) % weathers.length];
@@ -130,12 +144,16 @@ class FeederVRGame {
         this._btnYLock = false;
       }
 
-      if (this.sonar.screenMode === 'shop' && leftGp.axes && leftGp.axes.length >= 4) {
+      if ((this.sonar.screenMode === 'shop' || this.sonar.screenMode === 'locations') && leftGp.axes && leftGp.axes.length >= 4) {
         const yAxis = leftGp.axes[3];
         if (Math.abs(yAxis) > 0.7 && !this._stickLock) {
           this._stickLock = true;
-          this.selectedShopIndex =
-            (this.selectedShopIndex + (yAxis > 0 ? 1 : -1) + SHOP_CATALOG.length) % SHOP_CATALOG.length;
+          const dir = yAxis > 0 ? 1 : -1;
+          if (this.sonar.screenMode === 'shop') {
+            this.selectedShopIndex = (this.selectedShopIndex + dir + SHOP_CATALOG.length) % SHOP_CATALOG.length;
+          } else {
+            this.selectedLocIndex = (this.selectedLocIndex + dir + LOCATIONS.length) % LOCATIONS.length;
+          }
           this.rig.pulseHaptic('left', 0.15, 15);
         } else if (Math.abs(yAxis) < 0.3) {
           this._stickLock = false;
@@ -176,14 +194,12 @@ class FeederVRGame {
       this.rod.root.quaternion.copy(handQuat);
       this.rod.root.rotateX(-Math.PI / 2.2);
       this.rod.root.translateY(-0.52);
-
-      // Забивка кормушки прикормкой или камушками при поднесении к ведру/столику
-      this.physics.checkStationInteractions(this.camp);
     } else {
       this.rodInHand = false;
       this.rod.root.position.set(0.34, 0.56, -0.18);
       this.rod.root.rotation.set(-1.32, 0.08, 0);
     }
+    this.physics.checkStationInteractions(this.camp);
   }
 
   _loop() {
@@ -212,15 +228,27 @@ class FeederVRGame {
       }
     );
 
-    this.physics.update(dt, 'right', fishForce, (x, dist, wasFilled) => {
+    this.physics.update(dt, 'right', fishForce, (x, y, z, dist, wasFilled, feedAmount) => {
       if (wasFilled) {
         const isOverWet = this.world.env.wetness > 0.6;
-        this.fishSim.addFeedSpot(x, dist, this.economy.activeBaitType, isOverWet);
+        for (let k = 0; k < Math.ceil(feedAmount); k++) {
+          this.fishSim.addFeedSpot(x, dist, this.economy.activeBaitType, isOverWet);
+        }
+        this.world.spawnBaitCloud(x, y, z, feedAmount);
       }
     });
 
     this.physics.state.rigPos = this.physics.rigPos;
-    this.sonar.update(dt, this.physics.state, this.economy, SHOP_CATALOG, this.selectedShopIndex, this.fishSim);
+    this.sonar.update(
+      dt,
+      this.physics.state,
+      this.economy,
+      SHOP_CATALOG,
+      this.selectedShopIndex,
+      LOCATIONS,
+      this.selectedLocIndex,
+      this.fishSim
+    );
 
     this.renderer.render(this.scene, this.camera);
   }
